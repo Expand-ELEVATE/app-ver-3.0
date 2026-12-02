@@ -36,6 +36,13 @@ TRAINING_LEVELS = ["National", "State", "District", "Sub-District"]
 
 NATIONAL_PSEUDO_STATE_CODE = "NAT"
 
+# A questionnaire's disease-program category (migration_003). Lives on
+# questionnaire_meta, not on individual trainings -- a training's
+# effective category is always whatever its questionnaire is tagged.
+# 'Default' is not just a legacy bucket for pre-existing questionnaires
+# -- new general/non-disease-specific questionnaires may use it too.
+QUESTIONNAIRE_CATEGORIES = ["TPT", "DR-TB", "Default"]
+
 
 @st.cache_resource
 def get_client() -> Client:

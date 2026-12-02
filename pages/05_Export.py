@@ -32,6 +32,17 @@ training_names = sorted({t["training_name"] for t in scope_trainings})
 pick_trainings = st.multiselect("Limit to training(s) — leave empty for ALL in scope", training_names)
 pick_levels = st.multiselect("Limit to staff level(s) — leave empty for ALL levels", LEVELS)
 
+questionnaires = fetch_all(lambda: sb.table("questionnaire_meta").select("*"))
+q_title_by_id = {q["id"]: q["title"] for q in questionnaires}
+q_category_by_id = {q["id"]: q["category"] for q in questionnaires}
+questionnaire_titles = sorted(q_title_by_id.values())
+pick_questionnaires = st.multiselect(
+    "Limit to questionnaire(s) — leave empty for ALL questionnaires",
+    questionnaire_titles,
+    help="Filters completed test responses by which questionnaire they were taken on — pick one, several, or leave empty for all.",
+)
+pick_questionnaire_ids = {qid for qid, title in q_title_by_id.items() if not pick_questionnaires or title in pick_questionnaires}
+
 staff = fetch_all(lambda: sb.table("staff").select("*"))
 staff_df = pd.DataFrame(staff) if staff else pd.DataFrame()
 training_by_id = {t["id"]: t for t in trainings}
@@ -48,7 +59,10 @@ if not staff_df.empty:
 staff_ids = staff_df["id"].tolist() if not staff_df.empty else []
 
 instances = fetch_all(lambda: sb.table("test_instances").select("*").in_("staff_id", staff_ids)) if staff_ids else []
-completed = [i for i in instances if i["status"] == "completed"]
+completed = [
+    i for i in instances
+    if i["status"] == "completed" and i["questionnaire_id"] in pick_questionnaire_ids
+]
 
 rows = []
 if completed:
@@ -69,6 +83,8 @@ if completed:
             "level": s.get("level"),
             "training_name": t.get("training_name"),
             "training_level": t.get("level"),
+            "questionnaire_name": q_title_by_id.get(inst["questionnaire_id"], "(deleted)"),
+            "questionnaire_category": q_category_by_id.get(inst["questionnaire_id"], "(deleted)"),
             "stage": inst["stage"],
             "total_score": inst["score"],
             "max_score": inst["max_score"],
@@ -97,6 +113,8 @@ if pick_trainings:
     label_parts.append("filtered_trainings")
 if pick_levels:
     label_parts.append("_".join(pick_levels))
+if pick_questionnaires:
+    label_parts.append("_".join(pick_questionnaires))
 label = "_".join(label_parts) if label_parts else "all"
 
 st.download_button(

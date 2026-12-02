@@ -42,6 +42,7 @@ if not questionnaires:
 q_labels = {
     f"{q['title']}" + (" (default)" if q["is_default"] else ""): q["id"] for q in questionnaires
 }
+q_category_by_id = {q["id"]: q["category"] for q in questionnaires}
 
 level_options = TRAINING_LEVELS if role == "national" else LEVELS
 
@@ -56,6 +57,10 @@ with st.form("new_training"):
             "selected above. Any other level uses the working state above."
         )
     q_choice = st.selectbox("Questionnaire to use", list(q_labels.keys()))
+    st.caption(
+        f"Category: **{q_category_by_id[q_labels[q_choice]]}** — inherited from "
+        "the questionnaire (set in Questionnaire Manager), not chosen per-training."
+    )
     language = st.radio("Questionnaire language", ["default", "translated"], horizontal=True)
     submitted = st.form_submit_button("Create training")
 
@@ -131,6 +136,7 @@ for t in trainings:
             "training_name": t["training_name"],
             "level": t["level"],
             "questionnaire": q_title_by_id.get(t["questionnaire_id"], "(deleted)"),
+            "category": q_category_by_id.get(t["questionnaire_id"], "(deleted)"),
             "language": t["language_used"],
             "status": t["status"],
             "pre-tests completed": n_pretest,

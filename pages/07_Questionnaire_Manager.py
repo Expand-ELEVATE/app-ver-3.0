@@ -7,7 +7,7 @@ import streamlit as st
 import pandas as pd
 from io import BytesIO
 from zipfile import ZipFile
-from common import require_role, get_admin_client, fetch_all
+from common import require_role, get_admin_client, fetch_all, QUESTIONNAIRE_CATEGORIES
 
 require_role(["national"])
 sb = get_admin_client()
@@ -17,7 +17,7 @@ existing = fetch_all(lambda: sb.table("questionnaire_meta").select("*").order("c
 
 st.subheader("Existing questionnaires")
 if existing:
-    st.dataframe(pd.DataFrame(existing)[["title", "is_default", "created_at", "id"]], use_container_width=True)
+    st.dataframe(pd.DataFrame(existing)[["title", "category", "is_default", "created_at", "id"]], use_container_width=True)
 else:
     st.info("No questionnaires uploaded yet.")
 
@@ -37,6 +37,15 @@ st.markdown(
 )
 
 title = st.text_input("Questionnaire title")
+category = st.selectbox(
+    "Questionnaire category",
+    QUESTIONNAIRE_CATEGORIES,
+    help=(
+        "Every training that uses this questionnaire inherits this category "
+        "automatically. 'Default' is not just for legacy questionnaires — "
+        "use it for any general, non-disease-specific questionnaire too."
+    ),
+)
 set_default = st.checkbox("Set this as the DEFAULT questionnaire (replaces the current default)")
 uploaded = st.file_uploader("Upload questions CSV", type="csv")
 
@@ -56,7 +65,7 @@ if uploaded and title:
             if set_default:
                 sb.table("questionnaire_meta").update({"is_default": False}).eq("is_default", True).execute()
             meta = sb.table("questionnaire_meta").insert(
-                {"title": title, "is_default": set_default, "created_by": st.session_state["user_id"]}
+                {"title": title, "is_default": set_default, "category": category, "created_by": st.session_state["user_id"]}
             ).execute()
             qid = meta.data[0]["id"]
             records = [
@@ -89,6 +98,30 @@ if existing:
             st.rerun()
     else:
         st.info("Every questionnaire is already the default, or none exist.")
+
+st.divider()
+st.subheader("Change an existing questionnaire's category")
+st.caption(
+    "Changing this re-tags every training (past, open, or closed) that "
+    "uses this questionnaire — their inherited category updates "
+    "immediately, since the category always comes from the "
+    "questionnaire, not the training."
+)
+if existing:
+    cat_labels = {q["title"]: q["id"] for q in existing}
+    cat_pick = st.selectbox("Select a questionnaire", list(cat_labels.keys()), key="cat_pick")
+    cat_qid = cat_labels[cat_pick]
+    current_category = next(q["category"] for q in existing if q["id"] == cat_qid)
+    new_category = st.selectbox(
+        "New category",
+        QUESTIONNAIRE_CATEGORIES,
+        index=QUESTIONNAIRE_CATEGORIES.index(current_category),
+        key="new_cat_pick",
+    )
+    if new_category != current_category and st.button("Update category"):
+        sb.table("questionnaire_meta").update({"category": new_category}).eq("id", cat_qid).execute()
+        st.success(f"'{cat_pick}' category updated to '{new_category}'.")
+        st.rerun()
 
 st.divider()
 st.subheader("Delete a questionnaire")

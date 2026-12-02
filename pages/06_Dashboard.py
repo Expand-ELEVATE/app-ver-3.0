@@ -15,6 +15,8 @@ st.title("Dashboard — Paired Pre/Post Results")
 
 states = fetch_all(lambda: sb.table("states").select("*").order("name"))
 trainings = fetch_all(lambda: sb.table("trainings").select("*"))
+questionnaires = fetch_all(lambda: sb.table("questionnaire_meta").select("*"))
+q_title_by_id = {q["id"]: q["title"] for q in questionnaires}
 staff = fetch_all(lambda: sb.table("staff").select("*"))
 instances = fetch_all(
     lambda: sb.table("test_instances").select("*").eq("status", "completed")
@@ -26,6 +28,7 @@ if not staff or not instances:
 
 staff_df = pd.DataFrame(staff)
 instances_df = pd.DataFrame(instances)
+instances_df["questionnaire_name"] = instances_df["questionnaire_id"].map(lambda qid: q_title_by_id.get(qid, "(deleted)"))
 trainings_df = pd.DataFrame(trainings)
 
 merged = instances_df.merge(staff_df, left_on="staff_id", right_on="id", suffixes=("", "_staff"))
@@ -49,7 +52,7 @@ c3.metric("Completed post-tests", int(total_post))
 st.divider()
 st.subheader("Filter for paired t-test")
 
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 with col1:
     state_options = ["All"] + sorted(merged["state_code"].dropna().unique().tolist())
     pick_state = st.selectbox("State", state_options)
@@ -59,6 +62,9 @@ with col2:
     pick_trainings = st.multiselect("Training(s) — leave empty for ALL trainings in scope", training_options)
 with col3:
     pick_levels = st.multiselect("Staff Level(s) — leave empty for ALL levels", LEVELS)
+with col4:
+    questionnaire_options = sorted(merged["questionnaire_name"].dropna().unique().tolist())
+    pick_questionnaires = st.multiselect("Questionnaire(s) — leave empty for ALL", questionnaire_options)
 
 filtered = merged.copy()
 if pick_state != "All":
@@ -67,6 +73,8 @@ if pick_trainings:
     filtered = filtered[filtered["training_name"].isin(pick_trainings)]
 if pick_levels:
     filtered = filtered[filtered["level"].isin(pick_levels)]
+if pick_questionnaires:
+    filtered = filtered[filtered["questionnaire_name"].isin(pick_questionnaires)]
 
 pre = filtered[filtered["stage"] == "pre"][["staff_id", "score"]].rename(columns={"score": "pre_score"})
 post = filtered[filtered["stage"] == "post"][["staff_id", "score", "submitted_at"]].rename(
