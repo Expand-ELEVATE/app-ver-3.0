@@ -120,13 +120,29 @@ if "pretest_training_id" not in st.session_state:
             }[lvl],
             key="pre_level_pick",
         )
+        urban = st.radio(
+            "Is your NTEP district entirely under the jurisdiction of an urban "
+            "local body (Municipal Corporation / Municipality)?",
+            ["Yes", "No"],
+            index=None,
+            key="pre_urban_pick",
+        )
+        lab = st.radio(
+            "Are you part of the NTEP laboratory diagnostic network "
+            "(NRL, IRL, or CDST laboratory)?",
+            ["Yes", "No"],
+            index=None,
+            key="pre_lab_pick",
+        )
         if st.button("Start pre-test"):
-            if level is None:
-                st.error("Please select your level before starting.")
+            if level is None or urban is None or lab is None:
+                st.error("Please answer all questions before starting.")
             else:
                 t = labels[pick]
                 st.session_state["pretest_training_id"] = t["training_id"]
                 st.session_state["pretest_level"] = level
+                st.session_state["pretest_urban"] = urban == "Yes"
+                st.session_state["pretest_lab"] = lab == "Yes"
                 st.rerun()
     st.stop()
 
@@ -170,12 +186,16 @@ if submit:
             "p_training_id": training_id,
             "p_level": st.session_state["pretest_level"],
             "p_answers": payload,
+            "p_urban_district": st.session_state["pretest_urban"],
+            "p_lab_network": st.session_state["pretest_lab"],
         },
     ).execute()
     if result.data:
         st.session_state["last_pretest_result"] = result.data[0]
         del st.session_state["pretest_training_id"]
         del st.session_state["pretest_level"]
+        st.session_state.pop("pretest_urban", None)
+        st.session_state.pop("pretest_lab", None)
         st.rerun()
     else:
         st.error("Submission failed — please contact your state analyst.")

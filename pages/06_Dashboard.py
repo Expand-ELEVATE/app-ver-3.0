@@ -53,6 +53,7 @@ st.divider()
 st.subheader("Filter for paired t-test")
 
 col1, col2, col3, col4 = st.columns(4)
+col5, col6, _c7, _c8 = st.columns(4)
 with col1:
     state_options = ["All"] + sorted(merged["state_code"].dropna().unique().tolist())
     pick_state = st.selectbox("State", state_options)
@@ -66,7 +67,27 @@ with col4:
     questionnaire_options = sorted(merged["questionnaire_name"].dropna().unique().tolist())
     pick_questionnaires = st.multiselect("Questionnaire(s) — leave empty for ALL", questionnaire_options)
 
+with col5:
+    pick_urban = st.selectbox(
+        "District entirely urban?", ["All", "Yes", "No", "Not collected"],
+        help="'Not collected' = respondents who took the pre-test before this question was added.",
+    )
+with col6:
+    pick_lab = st.selectbox(
+        "In NTEP lab network?", ["All", "Yes", "No", "Not collected"],
+        help="'Not collected' = respondents who took the pre-test before this question was added.",
+    )
+
+def _yn_filter(df, col, pick):
+    if pick == "All":
+        return df
+    if pick == "Not collected":
+        return df[df[col].isna()]
+    return df[df[col] == (pick == "Yes")]
+
 filtered = merged.copy()
+filtered = _yn_filter(filtered, "urban_district", pick_urban)
+filtered = _yn_filter(filtered, "lab_network", pick_lab)
 if pick_state != "All":
     filtered = filtered[filtered["state_code"] == pick_state]
 if pick_trainings:
@@ -83,7 +104,7 @@ post = filtered[filtered["stage"] == "post"][["staff_id", "score", "submitted_at
 paired = pre.merge(post, on="staff_id", how="inner").dropna()
 paired = paired.sort_values("submitted_at", ascending=False).drop(columns=["submitted_at"])
 
-info_cols = filtered[filtered["stage"] == "pre"][["staff_id", "state_code", "level", "training_name"]]
+info_cols = filtered[filtered["stage"] == "pre"][["staff_id", "state_code", "level", "urban_district", "lab_network", "training_name"]]
 paired_display = paired.merge(info_cols, on="staff_id", how="left")
 
 st.metric("Paired responses available in this filter", len(paired))
